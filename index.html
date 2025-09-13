@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Punjabi-Hindi-English Image Generator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f7f7f7;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      flex-direction: column;
+    }
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      text-align: center;
+      max-width: 900px;
+      width: 100%;
+    }
+    textarea {
+      width: 95%;
+      height: 80px;
+      padding: 10px;
+      margin: 10px 0;
+      font-size: 18px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      resize: none;
+    }
+    select, button {
+      padding: 10px 15px;
+      font-size: 16px;
+      margin: 5px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+    }
+    select {
+      background: #eee;
+    }
+    button {
+      background: #ff9800;
+      color: white;
+    }
+    canvas {
+      margin-top: 20px;
+      border: 2px solid #ccc;
+      border-radius: 10px;
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Punjabi - Hindi - English Text on Image</h2>
+
+    <!-- Mode Selection -->
+    <label><b>Mode:</b></label>
+    <select id="mode" onchange="toggleMode()">
+      <option value="translate">Translate Mode</option>
+      <option value="manual">Manual Mode</option>
+    </select>
+
+    <!-- Translate Mode Inputs -->
+    <div id="translateMode">
+      <textarea id="sourceText" placeholder="Enter text..."></textarea>
+      <label>Translate From → To:</label>
+      <select id="fromLang">
+        <option value="pa">Punjabi</option>
+        <option value="hi">Hindi</option>
+        <option value="en">English</option>
+      </select>
+      →
+      <select id="toLang">
+        <option value="hi">Hindi</option>
+        <option value="en">English</option>
+        <option value="pa">Punjabi</option>
+      </select>
+      <br>
+      <button onclick="doTranslate()">Translate</button>
+    </div>
+
+    <!-- Manual Mode Inputs -->
+    <div id="manualMode" style="display:none;">
+      <textarea id="punjabiInput" placeholder="ਪੰਜਾਬੀ ਟੈਕਸਟ"></textarea>
+      <textarea id="hindiInput" placeholder="हिंदी टेक्स्ट"></textarea>
+      <textarea id="englishInput" placeholder="English text"></textarea>
+    </div>
+
+    <!-- Action Buttons -->
+    <br>
+    <button onclick="generateImage()">Generate Image</button>
+    <button onclick="downloadImage()">Download</button>
+
+    <!-- Output Canvas -->
+    <canvas id="outputCanvas" width="1280" height="720"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("outputCanvas");
+    const ctx = canvas.getContext("2d");
+    const template = new Image();
+    template.src = "template.jpg"; // apna template yahan daalo
+
+    // MyMemory Translation API
+    async function translate(text, from, to) {
+      const response = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`);
+      const data = await response.json();
+      return data.responseData.translatedText;
+    }
+
+    function toggleMode() {
+      const mode = document.getElementById("mode").value;
+      document.getElementById("translateMode").style.display = (mode === "translate") ? "block" : "none";
+      document.getElementById("manualMode").style.display = (mode === "manual") ? "block" : "none";
+    }
+
+    async function doTranslate() {
+      const text = document.getElementById("sourceText").value.trim();
+      const from = document.getElementById("fromLang").value;
+      const to = document.getElementById("toLang").value;
+
+      if (!text) {
+        alert("Please enter text!");
+        return;
+      }
+
+      const translated = await translate(text, from, to);
+
+      // Fill into correct box
+      if (from === "pa") {
+        document.getElementById("punjabiInput").value = text;
+      } else if (from === "hi") {
+        document.getElementById("hindiInput").value = text;
+      } else {
+        document.getElementById("englishInput").value = text;
+      }
+
+      if (to === "pa") {
+        document.getElementById("punjabiInput").value = translated;
+      } else if (to === "hi") {
+        document.getElementById("hindiInput").value = translated;
+      } else {
+        document.getElementById("englishInput").value = translated;
+      }
+
+      toggleMode(); // show manual inputs after translation
+      document.getElementById("mode").value = "manual";
+    }
+
+    // Wrap text helper
+    function drawWrappedText(text, x, y, maxWidth, lineHeight, font) {
+      ctx.font = font;
+      ctx.fillStyle = "#000";
+      ctx.textAlign = "center";
+      const words = text.split(" ");
+      let line = "";
+      let yy = y;
+
+      for (let n = 0; n < words.length; n++) {
+        let testLine = line + words[n] + " ";
+        let metrics = ctx.measureText(testLine);
+        let testWidth = metrics.width;
+        if (testWidth > maxWidth && n > 0) {
+          ctx.fillText(line, x, yy);
+          line = words[n] + " ";
+          yy += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, x, yy);
+    }
+
+    function generateImage() {
+      const punjabi = document.getElementById("punjabiInput").value.trim();
+      const hindi = document.getElementById("hindiInput").value.trim();
+      const english = document.getElementById("englishInput").value.trim();
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(template, 0, 0, canvas.width, canvas.height);
+
+      drawWrappedText(punjabi, canvas.width / 2, 200, 1000, 60, "42px 'Raavi', Arial");
+      drawWrappedText(hindi, canvas.width / 2, 350, 1000, 60, "42px 'Mangal', Arial");
+      drawWrappedText(english, canvas.width / 2, 500, 1000, 60, "42px Arial");
+    }
+
+    function downloadImage() {
+      const link = document.createElement("a");
+      link.download = "translated_image.png";
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+  </script>
+</body>
+</html>
